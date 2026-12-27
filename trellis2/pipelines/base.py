@@ -25,14 +25,11 @@ class Pipeline:
         """
         import os
         import json
-        is_local = os.path.exists(f"{path}/{config_file}")
-
-        if is_local:
-            config_file = f"{path}/{config_file}"
-        else:
-            from huggingface_hub import hf_hub_download
-            config_file = hf_hub_download(path, config_file)
-
+        from pinned import ROOT, local, verify
+        if str(path) != str(ROOT) or config_file != "pipeline.json":
+            raise ValueError("Only the reviewed image pipeline is supported")
+        verify()
+        config_file = local("pipeline.json")
         with open(config_file, 'r') as f:
             args = json.load(f)['args']
 
@@ -40,10 +37,9 @@ class Pipeline:
         for k, v in args['models'].items():
             if hasattr(cls, 'model_names_to_load') and k not in cls.model_names_to_load:
                 continue
-            try:
-                _models[k] = models.from_pretrained(f"{path}/{v}")
-            except Exception as e:
-                _models[k] = models.from_pretrained(v)
+            local(v + ".json")
+            local(v + ".safetensors")
+            _models[k] = models.from_pretrained(str(ROOT / v))
 
         new_pipeline = cls(_models)
         new_pipeline._pretrained_args = args

@@ -1,3 +1,5 @@
+> **Local staging branch.** Read [GAME_PROFILE.md](GAME_PROFILE.md) first. Upstream instructions below are for reference only.
+
 ![](assets/teaser.webp)
 
 # Native and Compact Structured Latents for 3D Generation

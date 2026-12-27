@@ -13,7 +13,7 @@ class DinoV2FeatureExtractor:
     """
     def __init__(self, model_name: str):
         self.model_name = model_name
-        self.model = torch.hub.load('facebookresearch/dinov2', model_name, pretrained=True)
+        raise RuntimeError("DINOv2 Hub code disabled")
         self.model.eval()
         self.transform = transforms.Compose([
             transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
@@ -62,7 +62,7 @@ class DinoV3FeatureExtractor:
     """
     def __init__(self, model_name: str, image_size=512):
         self.model_name = model_name
-        self.model = DINOv3ViTModel.from_pretrained(model_name)
+        self.model = DINOv3ViTModel.from_pretrained(model_name, local_files_only=True, use_safetensors=True)
         self.model.eval()
         self.image_size = image_size
         self.transform = transforms.Compose([

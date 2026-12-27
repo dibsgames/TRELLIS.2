@@ -1,35 +1,32 @@
-import os
-os.environ['OPENCV_IO_ENABLE_OPENEXR'] = '1'
-os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"  # Can save GPU memory
-import cv2
-import imageio
+"""Image-to-GLB profile without web UI, BRIA or environment renderer."""
+import argparse
+from pathlib import Path
+import pinned
+
+parser = argparse.ArgumentParser()
+parser.add_argument("source", type=Path)
+parser.add_argument("target", type=Path)
+args = parser.parse_args()
+if args.target.suffix != ".glb" or args.target.exists():
+    parser.error("Provide a new .glb output")
+if args.source.is_symlink() or not args.source.is_file() or args.source.stat().st_size > 16 * 1024**2:
+    parser.error("Invalid image file")
 from PIL import Image
-import torch
+with Image.open(args.source, formats=["PNG"]) as im:
+    if im.mode != "RGBA" or im.n_frames != 1 or max(im.size) > 4096 or min(im.size) < 64:
+        parser.error("Use a single 64–4096 pixel RGBA cutout")
+    alpha = im.getchannel("A")
+    if alpha.getextrema() != (0, 255):
+        parser.error("Use a cutout with a transparent background and opaque foreground")
+    image = im.copy()
+pinned.offline()
 from trellis2.pipelines import Trellis2ImageTo3DPipeline
-from trellis2.utils import render_utils
-from trellis2.renderers import EnvMap
 import o_voxel
-
-# 1. Setup Environment Map
-envmap = EnvMap(torch.tensor(
-    cv2.cvtColor(cv2.imread('assets/hdri/forest.exr', cv2.IMREAD_UNCHANGED), cv2.COLOR_BGR2RGB),
-    dtype=torch.float32, device='cuda'
-))
-
-# 2. Load Pipeline
-pipeline = Trellis2ImageTo3DPipeline.from_pretrained("microsoft/TRELLIS.2-4B")
+pipeline = Trellis2ImageTo3DPipeline.from_pretrained(str(pinned.ROOT))
 pipeline.cuda()
-
-# 3. Load Image & Run
-image = Image.open("assets/example_image/T.png")
 mesh = pipeline.run(image)[0]
-mesh.simplify(16777216) # nvdiffrast limit
+mesh.simplify(16777216)
 
-# 4. Render Video
-video = render_utils.make_pbr_vis_frames(render_utils.render_video(mesh, envmap=envmap))
-imageio.mimsave("sample.mp4", video, fps=15)
-
-# 5. Export to GLB
 glb = o_voxel.postprocess.to_glb(
     vertices            =   mesh.vertices,
     faces               =   mesh.faces,
@@ -38,11 +35,13 @@ glb = o_voxel.postprocess.to_glb(
     attr_layout         =   mesh.layout,
     voxel_size          =   mesh.voxel_size,
     aabb                =   [[-0.5, -0.5, -0.5], [0.5, 0.5, 0.5]],
-    decimation_target   =   1000000,
-    texture_size        =   4096,
+    decimation_target   =   12800,
+    texture_size        =   2048,
     remesh              =   True,
     remesh_band         =   1,
     remesh_project      =   0,
     verbose             =   True
 )
-glb.export("sample.glb", extension_webp=True)
+raw = glb.export(file_type="glb", extension_webp=False)
+pinned.check_glb(raw)
+pinned.publish(args.target, raw)

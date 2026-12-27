@@ -205,3 +205,13 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+/_reviewed/
+*.ckpt
+*.safetensors
+*.pt
+*.pth
+*.glb
+*.jpg
+.env
+__pycache__/
